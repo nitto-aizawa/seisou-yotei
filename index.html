@@ -508,7 +508,7 @@ $("#draftBtn").onclick=()=>{
       const days=[];for(let d=1;d<=dim();d++)if(inSkip(rr,cur.y,cur.m,d))days.push(d);
       if(days.length)sk.push("[r|※"+rr.label.replace(/\(.*$/,"")+":"+cur.m+"月"+days[0]+"日〜"+days[days.length-1]+"日は"+(rr.skipNote||"協力会社に依頼")+"【協力会社】]");
     });
-    docData.remarks=keep.concat(al).concat(sk).filter(l=>l.trim()).join("\n");
+    docData.remarks=[...new Set(keep.concat(al).concat(sk).filter(l=>l.trim()))].join("\n");
     render();save();$("#status").textContent="下書き作成済み(⚠"+r.conflicts+"件)";
   },"確認して作成");
 };
