@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>清掃予定表</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="清掃予定表">
+<meta name="theme-color" content="#1f3864">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+#gate{position:fixed;inset:0;z-index:99;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px}
+#gate .box{background:var(--surface);border:1px solid var(--soft);border-radius:14px;padding:22px;width:min(340px,100%);text-align:center}
+#gate h2{margin:0 0 6px;font-size:18px}#gate p{margin:0 0 14px;font-size:13px;color:var(--sub)}
+#gate input{width:100%;box-sizing:border-box;font-size:18px;padding:12px;border:1px solid var(--soft);border-radius:10px;background:var(--bg);color:var(--ink);text-align:center}
+#gate button{margin-top:12px;width:100%;padding:12px;font-size:16px;border-radius:10px;background:var(--accent);color:#fff;border:0}
+#gate .err{color:var(--r);font-size:13px;min-height:1.2em;margin-top:8px}
+</style>
+
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#f4f4f2;--surface:#fff;--ink:#1a1a1a;--sub:#666;--line:#222;--soft:#ddd;--accent:#1f3864;
+  --r:#e00000;--b:#0090d0;--g:#4a7a28;--o:#e06a1c;--p:#c000c0;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#1b1b1a;--surface:#262625;--ink:#ececea;--sub:#a0a09a;--line:#8a8a85;--soft:#3a3a38;--accent:#8fb0ff;
+    --r:#ff6b6b;--b:#4fc3f7;--g:#9ccc65;--o:#ffa060;--p:#e070e0;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#1b1b1a;--surface:#262625;--ink:#ececea;--sub:#a0a09a;--line:#8a8a85;--soft:#3a3a38;--accent:#8fb0ff;
+  --r:#ff6b6b;--b:#4fc3f7;--g:#9ccc65;--o:#ffa060;--p:#e070e0;
+}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Yu Gothic","Hiragino Sans",Meiryo,sans-serif;-webkit-text-size-adjust:100%}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--soft);padding:8px 10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.bar h1{font-size:15px;margin:0 auto 0 4px;white-space:nowrap}
+button{font:inherit;font-size:13px;border:1px solid var(--soft);background:var(--surface);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer}
+button.pri{background:var(--accent);color:#fff;border-color:var(--accent)}
+:root[data-theme="dark"] button.pri,:root:not([data-theme="light"]) button.pri{}
+#status{font-size:11px;color:var(--sub)}
+.wrap{padding:10px;overflow-x:auto}
+.sheet{background:var(--surface);min-width:760px;max-width:1000px;margin:0 auto;padding:10px}
+.title{text-align:center;font-size:20px;font-weight:700;text-decoration:underline;margin:4px 0 8px}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th,td{border:1px solid var(--line);padding:2px 4px;font-size:12px;vertical-align:middle;line-height:1.45}
+th{font-size:11px;font-weight:700}
+td.d{width:26px;text-align:center;font-size:14px;cursor:pointer}
+td.w{width:34px;text-align:center;font-size:14px}
+td.e{width:28px;text-align:center;color:var(--r);font-weight:700;cursor:pointer}
+td.c{cursor:pointer;white-space:pre-wrap;word-break:break-all;min-height:30px}
+td.c:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.sun{color:var(--r)}.sat{color:var(--b)}
+.r{color:var(--r);font-weight:700}.b{color:var(--b)}.g{color:var(--g)}.o{color:var(--o)}.p{color:var(--p)}.k{font-weight:700}
+.remarks{margin-top:6px;color:var(--r);font-size:13px;white-space:pre-wrap;cursor:pointer;min-height:24px;border:1px dashed var(--soft);padding:4px}
+dialog{border:1px solid var(--soft);border-radius:12px;background:var(--surface);color:var(--ink);padding:14px;width:min(640px,94vw);max-height:90vh}
+#dlgBody{max-height:62vh;overflow-y:auto;margin-bottom:8px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{font-size:15px;margin:0 0 8px}
+textarea,select,input[type=number]{width:100%;box-sizing:border-box;font:inherit;font-size:14px;border:1px solid var(--soft);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink)}
+textarea{min-height:110px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.sw{width:28px;height:28px;border-radius:50%;border:2px solid var(--soft);padding:0}
+.hint{font-size:11px;color:var(--sub);margin-top:4px}
+.chip{padding:3px 8px;font-size:12px}
+.tabs{display:flex;gap:4px}
+.tab{border-radius:8px 8px 0 0}
+.tab.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.m td,.m th{font-size:12px;border:1px solid var(--soft);padding:3px 4px}
+.m table{table-layout:auto}
+.m tr.off{opacity:.45}
+.m tr.rw{cursor:pointer}
+.m tr.rw:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.gm{width:15px;min-width:15px;height:16px;padding:0!important;text-align:center;font-size:9px;color:var(--sub)}
+.gm.on{background:var(--gc,var(--accent))}
+.k0{color:var(--ink)}
+.gh{background:color-mix(in srgb,var(--accent) 18%,transparent);font-weight:700;font-size:12px}
+.cb{display:flex;gap:10px;align-items:center;margin:6px 0;font-size:13px}
+.cb input{width:auto}
+.mon{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:4px 0}
+.mon label{font-size:12px;border:1px solid var(--soft);border-radius:6px;padding:3px;text-align:center;cursor:pointer}
+.mon input{display:none}
+.mon input:checked+span{font-weight:700;color:var(--accent)}
+.mon label:has(input:checked){background:color-mix(in srgb,var(--accent) 15%,transparent)}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px;align-items:center}
+.toolbar input[type=search]{flex:1;min-width:120px;font:inherit;font-size:13px;border:1px solid var(--soft);border-radius:8px;padding:6px 8px;background:var(--surface);color:var(--ink)}
+@media print{
+  #masterView{display:none!important}
+  @page{size:A4 portrait;margin:6mm}
+  :root{--bg:#fff;--surface:#fff;--ink:#000;--line:#000;--soft:#999;--r:#e00000;--b:#0090d0;--g:#4a7a28;--o:#e06a1c;--p:#c000c0}
+  .bar,.hint,dialog{display:none!important}
+  .wrap{padding:0;overflow:visible}
+  .sheet{min-width:0;max-width:none;padding:0}
+  th,td{font-size:7.5pt;padding:1px 3px}
+  td.d,td.w{font-size:9pt}
+  .remarks{border:none}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="tabs"><button class="tab on" id="tabS">予定表</button><button class="tab" id="tabM">マスタ(ガント)</button><button class="tab" id="tabC">コスモ物件</button></div>
+  <span id="status">読み込み中…</span>
+</div>
+<div class="bar" id="sbar" style="top:calc(env(safe-area-inset-top,0px) + 46px)">
+  <button id="prev">‹</button>
+  <h1 id="ttl"></h1>
+  <button id="next">›</button>
+  <button id="draftBtn" class="pri">下書き作成</button>
+  <button id="absBtn">不在設定</button>
+  <button id="addBtn">＋予定追加</button>
+  <button id="xlsxBtn" class="pri">Excel</button>
+  <button id="csvBtn">CSV</button>
+  <button id="printBtn">印刷</button>
+</div>
+<div class="wrap" id="schedView"><div class="sheet" id="sheet"></div></div>
+<div class="wrap m" id="masterView" style="display:none">
+  <div class="sheet">
+    <div class="toolbar">
+      <input type="search" id="q" placeholder="検索(現場名・担当)">
+      <button id="ruleAdd" class="pri">＋ルール追加</button>
+      <button id="offBtn">休み設定</button>
+    </div>
+    <div class="hint" style="margin-bottom:6px">行をタップで編集。マスタを直すと次回の「下書き作成」から反映されます。色付きの帯＝実施月。</div>
+    <div id="mtbl"></div>
+  </div>
+</div>
+
+<div class="wrap m" id="cosmoView" style="display:none">
+  <div class="sheet">
+    <div class="toolbar">
+      <input type="search" id="cq" placeholder="検索(物件名・住所)">
+      <select id="carea"></select>
+      <input type="month" id="cmon"><button id="cRoute" class="pri">巡回予定表Excel</button><button id="cInv" class="pri">請求書Excel</button><button id="cXlsx">物件一覧Excel</button><button id="cAdd">＋物件追加</button>
+    </div>
+    <div class="hint" style="margin-bottom:6px">コスモバンク巡回物件（別紙の171件）。エリアは巡回ルール(⑮)の分け方に合わせた仮割り当てです。行をタップで編集（エリア・月の回数・メモ・停止）。</div>
+    <div id="csum" class="hint"></div>
+    <div id="ctbl"></div>
+  </div>
+</div>
+<dialog id="dlg">
+  <h2 id="dlgTitle"></h2>
+  <div id="dlgBody"></div>
+  <div class="row" style="justify-content:flex-end"><span id="dlgExtra" style="margin-right:auto"></span>
+    <button id="dlgCancel">キャンセル</button>
+    <button id="dlgOk" class="pri">保存</button>
+  </div>
+</dialog>
+
+<script>
+/* ===== PWA shim: Supabase(RPC) + ダウンロード/共有 ===== */
+(function(){
+const SB="https://ggrbtnxdcezvovwrtpre.supabase.co",KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdncmJ0bnhkY2V6dm92d3J0cHJlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MzAzODUsImV4cCI6MjExMjAwNjM4NX0.ZIHJORrPqIaiFw40lkAYdfjAnMGP4sz1OMocHIXA-Sk";
+const PASS_KEY="seisou_pass";
+const H={"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json"};
+async function rpc(fn,body){const r=await fetch(SB+"/rest/v1/rpc/"+fn,{method:"POST",headers:H,body:JSON.stringify(body)});if(!r.ok){const t=await r.text();const e=new Error(t);e.status=r.status;e.bad=/bad passcode/.test(t);throw e;}const tx=await r.text();return tx?JSON.parse(tx):null;}
+let pass=null;
+function gate(){return new Promise(res=>{
+  const g=document.createElement("div");g.id="gate";
+  g.innerHTML='<div class="box"><h2>清掃予定表</h2><p>社内パスコードを入力してください</p><input id="gp" type="password" autocomplete="current-password" inputmode="text" autocapitalize="off" autocorrect="off" placeholder="パスコード"><button id="gb">開く</button><div class="err" id="ge"></div></div>';
+  document.body.appendChild(g);
+  const go=async()=>{const v=document.getElementById("gp").value.trim();if(!v)return;document.getElementById("ge").textContent="確認中…";
+    try{await rpc("doc_check",{p:v});pass=v;try{localStorage.setItem(PASS_KEY,v);}catch(e){}g.remove();res();}
+    catch(e){document.getElementById("ge").textContent=e.bad?"パスコードが違います":"通信できません。電波を確認してください";}};
+  document.getElementById("gb").onclick=go;document.getElementById("gp").onkeydown=e=>{if(e.key==="Enter")go();};
+});}
+async function ensurePass(){
+  if(pass)return;
+  let v=null;try{v=localStorage.getItem(PASS_KEY);}catch(e){}
+  if(v){try{await rpc("doc_check",{p:v});pass=v;return;}catch(e){if(!e.bad){pass=v;return;}try{localStorage.removeItem(PASS_KEY);}catch(_){}}}
+  await gate();
+}
+async function seedIfAny(){
+  const m=location.hash.match(/seed=([A-Za-z0-9_-]+)/);if(!m)return;
+  try{
+    const txt=(await (await fetch("seed.enc?"+Date.now())).text()).trim();
+    const raw=Uint8Array.from(atob(txt),c=>c.charCodeAt(0));
+    let kb=m[1].replace(/-/g,"+").replace(/_/g,"/");kb+="=".repeat((4-kb.length%4)%4);
+    const key=await crypto.subtle.importKey("raw",Uint8Array.from(atob(kb),c=>c.charCodeAt(0)),"AES-GCM",false,["decrypt"]);
+    const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:raw.slice(0,12)},key,raw.slice(12));
+    const docs=JSON.parse(new TextDecoder().decode(pt)).docs;let n=0;
+    for(const k of Object.keys(docs)){const ex=await rpc("doc_get",{p:pass,k:k});if(ex==null){await rpc("doc_set",{p:pass,k:k,d:docs[k]});n++;}}
+    history.replaceState(null,"",location.pathname);
+    alert("データ移行が完了しました（"+n+"件）。");
+  }catch(e){alert("データ移行に失敗しました: "+(e&&e.message?e.message:e));}
+}
+const db={doc(path){return{
+  async get(){const d=await rpc("doc_get",{p:pass,k:path});return {exists:d!=null,data:()=>d};},
+  async set(data){await rpc("doc_set",{p:pass,k:path,d:data});this._last=JSON.stringify(data);lastMap[path]=this._last;},
+  onSnapshot(cb,err){let stop=false;
+    const tick=async(first)=>{try{const d=await rpc("doc_get",{p:pass,k:path});const j=JSON.stringify(d);
+      if(first||j!==lastMap[path]){lastMap[path]=j;if(!stop)cb({exists:d!=null,data:()=>d});}}catch(e){if(!stop&&err)err(e);}};
+    tick(true);const iv=setInterval(()=>{if(document.visibilityState==="visible"&&!pending)tick(false);},20000);
+    const vis=()=>{if(document.visibilityState==="visible"&&!pending)tick(false);};document.addEventListener("visibilitychange",vis);
+    return()=>{stop=true;clearInterval(iv);document.removeEventListener("visibilitychange",vis);};}
+};}};
+const lastMap={};let pending=false;
+const origSet=null;
+window.claude={async use(name){
+  if(name==="db"){await ensurePass();await seedIfAny();return db;}
+  if(name==="downloads"){return{async save({filename,data}){
+    const type=/\.xlsx$/i.test(filename)?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":(/\.csv$/i.test(filename)?"text/csv":"application/octet-stream");
+    const blob=data instanceof Blob?data:new Blob([data],{type});
+    const file=new File([blob],filename,{type});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:filename});return;}catch(e){if(e&&e.name==="AbortError")return;}}
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);
+  }};}
+  return null;}};
+if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+})();
+</script>
+<script>
+const WD=["日","月","火","水","木","金","土"];
+const WDJ="日月火水木金土";
+const COLS=[["L","左(午前)"],["C","中央(午後)"],["R","右(夜)"]];
+const COLORS=[["r","赤","--r"],["b","水","--b"],["g","緑","--g"],["o","橙","--o"],["p","紫","--p"],["k","太","--ink"]];
+const HOL={"2026":[[1,1],[1,12],[2,11],[2,23],[3,20],[4,29],[5,3],[5,4],[5,5],[5,6],[7,20],[8,11],[9,21],[9,22],[9,23],[10,12],[11,3],[11,23]],
+ "2027":[[1,1],[1,11],[2,11],[2,23],[3,21],[3,22],[4,29],[5,3],[5,4],[5,5],[7,19],[8,11],[9,20],[9,23],[10,11],[11,3],[11,23]]};
+let db=null, canWrite=true, unsub=null, unsubM=null;
+let cur={y:2026,m:11};
+let docData=null;
+let master={rules:[],cosmo:[],cosmoBatches:[],cosmoSheets:[],off:{"玉":[6,0],"杉":[3,0],"相":[2,0]}};
+const $=s=>document.querySelector(s);
+const key=()=>cur.y+"-"+String(cur.m).padStart(2,"0");
+const dim=()=>new Date(cur.y,cur.m,0).getDate();
+const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;};
+
+function blank(){return {days:{},remarks:""};}
+function getDay(d){return Object.assign({L:"",C:"",R:"",E:""},(docData.days||{})[d]||{});}
+function defHol(){return (HOL[cur.y]||[]).filter(x=>x[0]===cur.m).map(x=>x[1]);}
+function holSet(){return new Set(docData.holidays||defHol());}
+
+function renderMarkup(e,text){
+  e.textContent="";
+  const re=/\[([rbgopk])\|([^\]]*)\]/g;let last=0,m;
+  const add=(t,c)=>{if(!t)return;const s=document.createElement("span");if(c)s.className=c;s.textContent=t;e.appendChild(s);};
+  while((m=re.exec(text))){add(text.slice(last,m.index));add(m[2],m[1]);last=m.index+m[0].length;}
+  add(text.slice(last));
+}
+
+/* ============ 予定表 ============ */
+function render(){
+  $("#ttl").textContent=cur.y+"年"+cur.m+"月";
+  const sh=$("#sheet");sh.textContent="";
+  sh.appendChild(el("div","title",cur.y+"年"+cur.m+"月清掃予定表(社内)"));
+  const tb=document.createElement("table");
+  const cg=document.createElement("colgroup");
+  ["26px","34px","","","","28px"].forEach(w=>{const c=document.createElement("col");if(w)c.style.width=w;cg.appendChild(c);});tb.appendChild(cg);
+  const hr=tb.insertRow();
+  ["日","曜日"].forEach(x=>hr.appendChild(el("th","",x)));
+  const th=el("th","","午前　／　午後　／　夜(16時以降)　　休");th.colSpan=4;hr.appendChild(th);
+  const hol=holSet();
+  for(let d=1;d<=dim();d++){
+    const wd=new Date(cur.y,cur.m-1,d).getDay();
+    const cls=(wd===0||hol.has(d))?"sun":(wd===6?"sat":"");
+    const day=getDay(d);
+    const tr=tb.insertRow();
+    const a=tr.insertCell();a.className="d "+cls;a.textContent=d;a.title="タップで祝日切替";a.onclick=()=>toggleHoliday(d);
+    const b=tr.insertCell();b.className="w "+cls;b.textContent=WD[wd];
+    COLS.forEach(([k])=>{const c=tr.insertCell();c.className="c";renderMarkup(c,day[k]);c.onclick=()=>openCell(d,k);});
+    const e=tr.insertCell();e.className="e";e.textContent=day.E;e.style.whiteSpace="pre-line";e.onclick=()=>openCell(d,"E");
+  }
+  sh.appendChild(tb);
+  const rm=el("div","remarks");
+  renderMarkup(rm,docData.remarks||"");
+  if(!(docData.remarks||"").trim()){rm.textContent="（備考：ここをタップして入力）";rm.style.opacity=.5;}
+  rm.onclick=openRemarks;sh.appendChild(rm);
+}
+
+let saveTimer=null;
+function save(){
+  $("#status").textContent="保存中…";
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(async()=>{
+    if(!db){$("#status").textContent="この端末のみ(未保存)";return;}
+    try{await db.doc("months/"+key()).set(docData);$("#status").textContent="保存済み";}
+    catch(e){canWrite=false;$("#status").textContent="保存できません(閲覧のみ)";}
+  },300);
+}
+let saveTimerM=null;
+function saveMaster(){
+  $("#status").textContent="保存中…";
+  clearTimeout(saveTimerM);
+  saveTimerM=setTimeout(async()=>{
+    if(!db){$("#status").textContent="この端末のみ(未保存)";return;}
+    try{await db.doc("master/rules").set(master);$("#status").textContent="マスタ保存済み";}
+    catch(e){canWrite=false;$("#status").textContent="保存できません(閲覧のみ)";}
+  },300);
+}
+function toggleHoliday(d){
+  const s=holSet();s.has(d)?s.delete(d):s.add(d);
+  docData.holidays=[...s].sort((a,b)=>a-b);render();save();
+}
+
+/* ---------- ダイアログ ---------- */
+const dlg=$("#dlg");let onOk=null;
+function openDlg(title,body,ok,okLabel,extra){
+  $("#dlgTitle").textContent=title;const b=$("#dlgBody");b.textContent="";b.appendChild(body);onOk=ok;
+  $("#dlgOk").textContent=okLabel||"保存";
+  const ex=$("#dlgExtra");ex.textContent="";if(extra)ex.appendChild(extra);
+  dlg.showModal();
+}
+$("#dlgCancel").onclick=()=>dlg.close();
+$("#dlgOk").onclick=()=>{if(onOk&&onOk()===false)return;dlg.close();};
+
+function colorBar(ta){
+  const row=el("div","row");
+  COLORS.forEach(([c,n,v])=>{
+    const bt=el("button","chip",n);bt.type="button";bt.style.color="var("+v+")";bt.style.fontWeight="700";
+    bt.onclick=()=>{const s=ta.selectionStart,e=ta.selectionEnd;if(s===e)return;ta.value=ta.value.slice(0,s)+"["+c+"|"+ta.value.slice(s,e)+"]"+ta.value.slice(e);};
+    row.appendChild(bt);
+  });
+  return row;
+}
+function openCell(d,k){
+  if(!canWrite)return;
+  const day=getDay(d);const wrap=el("div");
+  const ta=el("textarea");ta.value=day[k]||"";wrap.appendChild(ta);
+  if(k!=="E")wrap.appendChild(colorBar(ta));
+  wrap.appendChild(el("div","hint",k==="E"?"休みの人の頭文字（例：玉 / 杉、改行で複数）":"1行＝1件。例：山本(相)・天王町(真)　文字を選んで色ボタンで色付け(追加予定は赤)。"));
+  const nm=k==="E"?"休み":COLS.find(c=>c[0]===k)[1];
+  openDlg(cur.m+"月"+d+"日　"+nm,wrap,()=>{
+    docData.days=docData.days||{};docData.days[d]=Object.assign(getDay(d),{[k]:ta.value});render();save();
+  });
+  setTimeout(()=>ta.focus(),50);
+}
+function openRemarks(){
+  if(!canWrite)return;
+  const wrap=el("div");const ta=el("textarea");ta.value=docData.remarks||"";wrap.appendChild(ta);wrap.appendChild(colorBar(ta));
+  openDlg("備考(表の下に表示。スポット案件など)",wrap,()=>{docData.remarks=ta.value;render();save();});
+}
+$("#addBtn").onclick=()=>{
+  if(!canWrite)return;
+  const w=el("div");
+  const dsel=el("input");dsel.type="number";dsel.min=1;dsel.max=dim();dsel.value=new Date().getMonth()+1===cur.m?new Date().getDate():1;
+  const csel=el("select");COLS.forEach(([k,n])=>{const o=el("option","",n);o.value=k;csel.appendChild(o);});
+  const ta=el("textarea");ta.style.minHeight="70px";ta.placeholder="例：山本(相)・厚木(杉)";
+  const lab=t=>el("div","hint",t);
+  const red=el("input");red.type="checkbox";red.checked=true;
+  const cb=el("label","cb");cb.append(red,document.createTextNode("追加予定として赤字で入れる"));
+  w.append(lab("日付(日)"),dsel,lab("列"),csel,lab("内容(現場名＋担当の頭文字)"),ta,cb);
+  openDlg(cur.m+"月に予定を追加",w,()=>{
+    const d=Number(dsel.value),k=csel.value,t=ta.value.trim();if(!d||d<1||d>dim()||!t)return false;
+    const add=red.checked&&!/\[[rbgopk]\|/.test(t)?"[r|"+t+"]":t;
+    const day=getDay(d);day[k]=day[k]?day[k]+"\n"+add:add;
+    docData.days=docData.days||{};docData.days[d]=day;render();save();
+  });
+};
+
+/* ============ 下書き生成 ============ */
+const STAFFCH="真朗玉杉相孜前会健中木高";
+function staffOf(label){const m=label.match(/\(([^()]*)\)[^()]*$/);return m?[...m[1]].filter(c=>STAFFCH.indexOf(c)>=0):[];}
+function inMonth(r,m){if(r.active===false)return false;if(!r.months)return true;return r.months.split(",").map(Number).indexOf(m)>=0;}
+function skipRanges(r){
+  return (r.skip||"").split(/[,、\s]+/).filter(Boolean).map(t=>{
+    const x=t.match(/^(?:(\d{4}):)?(\d{1,2})\/(\d{1,2})-(\d{1,2})\/(\d{1,2})$/);
+    return x?{y:x[1]?+x[1]:0,a:+x[2]*100+ +x[3],b:+x[4]*100+ +x[5],t:t}:null;
+  }).filter(Boolean);
+}
+function inSkip(r,y,m,d){
+  const v=m*100+d;
+  return skipRanges(r).some(k=>{
+    if(k.y&&k.y!==y&&!(k.a>k.b&&k.y+1===y&&v<=k.b))return false;
+    return k.a<=k.b?(v>=k.a&&v<=k.b):(v>=k.a||v<=k.b);
+  });
+}
+function ruleHits(r,y,m,d){
+  if(!inMonth(r,m))return false;
+  if(inSkip(r,y,m,d))return false;
+  const dt=new Date(y,m-1,d),wd=dt.getDay(),n=Math.floor((d-1)/7)+1,last=d+7>new Date(y,m,0).getDate();
+  const sp=r.spec||"";
+  if(r.type==="weekly"){return sp.indexOf(WDJ[wd])>=0;}
+  if(r.type==="nth"){
+    const re=/([日月火水木金土])([1-5LＬ最])/g;let x;
+    while((x=re.exec(sp))){if(x[1]!==WDJ[wd])continue;if(/[LＬ最]/.test(x[2])){if(last)return true;}else if(Number(x[2])===n)return true;}
+    return false;
+  }
+  if(r.type==="dates"){return sp.split(/[ ,、]+/).map(Number).indexOf(d)>=0;}
+  return false;
+}
+function offOf(wd){return Object.keys(master.off||{}).filter(k=>(master.off[k]||[]).indexOf(wd)>=0);}
+function wrapTokens(list){
+  const lines=[];let cur="",len=0;
+  list.forEach(t=>{
+    const plain=t.replace(/\[[rbgopk]\|([^\]]*)\]/g,"$1");
+    if(len&&len+plain.length>30){lines.push(cur);cur="";len=0;}
+    cur+=(len?"・":"")+t;len+=plain.length+(len?1:0);
+  });
+  if(cur)lines.push(cur);return lines.join("\n");
+}
+function makeDraft(){
+  const y=cur.y,m=cur.m,N=dim(),hol=holSet();
+  const cells={};for(let d=1;d<=N;d++)cells[d]={L:[],C:[],R:[]};
+  const load={};let conflicts=0;
+  const wdOf=d=>new Date(y,m-1,d).getDay();
+  const ldS=(d,s)=>s.reduce((a,c)=>Math.max(a,(load[d]&&load[d][c])||0),0);
+  const ldAll=d=>(load[d]&&load[d]._)||0;
+  const addLoad=(d,s)=>{const o=load[d]||(load[d]={_:0});o._++;s.forEach(c=>{o[c]=(o[c]||0)+1;});};
+  const offHit=(d,s)=>{const off=offOf(wdOf(d)).concat(absOf(d));return s.some(c=>off.indexOf(c)>=0);};
+  const okDay=(d,s)=>{const w=wdOf(d);return w!==0&&w!==6&&!hol.has(d)&&!offHit(d,s);};
+  const put=(r,d)=>{
+    const st=staffOf(r.label);let lab=r.label,col=r.color;
+    if(offHit(d,st)){lab+="⚠休";col="r";conflicts++;}
+    cells[d][r.col||"L"].push(col&&col!=="k0"?"["+col+"|"+lab+"]":lab);addLoad(d,st);
+  };
+  const pick=(lo,hi,target,st,cap)=>{
+    lo=Math.max(1,lo);hi=Math.min(N,hi);let best=null,bc=1e9;
+    for(let d=lo;d<=hi;d++){
+      if(!okDay(d,st))continue;
+      const l=ldS(d,st);if(l>=cap)continue;
+      const c=Math.abs(d-target)+2*l+0.25*ldAll(d);
+      if(c<bc){bc=c;best=d;}
+    }
+    if(best==null){for(let d=lo;d<=hi;d++){if(wdOf(d)===0)continue;const c=Math.abs(d-target)+3*ldS(d,st);if(c<bc){bc=c;best=d;}}}
+    return best;
+  };
+  const rv=docData.review||{};const rvSkip=new Set(rv.skip||[]),rvG=new Set(rv.skipG||[]);
+  const rules=(master.rules||[]).filter(r=>inMonth(r,m)&&r.type!=="ask"&&!rvSkip.has(r.id)&&!rvG.has(r.group));
+  (master.rules||[]).filter(r=>r.type==="ask"&&inMonth(r,m)&&!rvSkip.has(r.id)).forEach(r=>{String((rv.ask||{})[r.id]||"").split(/[\s,、]+/).map(Number).filter(d=>d>=1&&d<=N).forEach(d=>{put(Object.assign({},r,{color:"r"}),d);});});
+  const placed={};
+  // 1) 曜日・第n週・日付の固定ルール
+  rules.filter(r=>r.type==="weekly"||r.type==="nth"||r.type==="dates").forEach(r=>{for(let d=1;d<=N;d++)if(ruleHits(r,y,m,d)&&!(r.skipHol&&hol.has(d)))put(r,d);});
+  // 2) 月◯日ごろ(近い平日に自動調整)・定期清掃
+  rules.filter(r=>r.type==="near").forEach(r=>{
+    const st=staffOf(r.label);const t=String(r.spec).toUpperCase()==="L"?N:Math.min(N,Number(r.spec)||10);
+    const d=pick(1,N,t,st,4);if(d){placed[r.id]=d;put(r,d);}
+  });
+  // 3) 城南日常(月2回・10日以上、定期月は 日常①→5日以上→定期→5日以上→日常②)
+  let idx=0;
+  rules.filter(r=>r.type==="twice").forEach(r=>{
+    const st=staffOf(r.label);const T=r.link?placed[r.link]:null;idx++;
+    let d1,d2;
+    if(T){
+      d1=pick(1,Math.max(1,T-5),T-8,st,3)||1;
+      d2=pick(Math.max(T+5,d1+10),N,T+9,st,3);
+    }else{
+      d1=pick(1,N-10,2+(idx%9),st,3);
+      if(d1)d2=pick(d1+10,N,d1+15,st,3);
+    }
+    if(d1)put(r,d1);if(d2)put(r,d2);
+  });
+  const days={};
+  for(let d=1;d<=N;d++)days[d]={L:wrapTokens(cells[d].L),C:wrapTokens(cells[d].C),R:wrapTokens(cells[d].R),E:[...new Set(offOf(wdOf(d)).concat(absOf(d)))].join("\n")};
+  const spots=(master.rules||[]).filter(r=>r.type==="spot"&&r.active!==false&&!(rv.skip||[]).includes(r.id)&&!(rv.skipG||[]).includes(r.group)).map(r=>r.label);
+  return {days,conflicts,spots};
+}
+function parseAbs(){return (docData.absRaw||"").split("\n").map(l=>l.trim().match(/^(\S)\s*(\d+)(?:\s*[-〜~ー]\s*(\d+))?\s*(.*)$/)).filter(Boolean).map(m=>({who:m[1],from:+m[2],to:+(m[3]||m[2]),label:m[4]||""}));}
+function absOf(d){return parseAbs().filter(a=>d>=a.from&&d<=a.to).map(a=>a.who);}
+$("#absBtn").onclick=()=>{
+  if(!canWrite)return;
+  const w=el("div");const ta=el("textarea");ta.value=docData.absRaw||"";ta.placeholder="朗 10-12 専務\n真 24-27 社長";w.appendChild(ta);
+  w.appendChild(el("div","hint","1行に1件：頭文字 開始日-終了日 呼び名（例：朗 10-12 専務）。1日だけなら「玉 15」。保存後に「下書き作成」を押すと、その日は割り当てを避け、右端の休み欄と備考欄（赤字）に出ます。"));
+  openDlg(cur.m+"月の不在・休み（固定の休み曜日以外）",w,()=>{docData.absRaw=ta.value;render();save();});
+};
+$("#draftBtn").onclick=()=>{
+  if(!canWrite)return;
+  const has=Object.values(docData.days||{}).some(v=>v.L||v.C||v.R);
+  const rv=docData.review||{};
+  const w=el("div");
+  const css="width:100%;box-sizing:border-box;font:inherit;font-size:14px;border:1px solid var(--soft);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink)";
+  w.appendChild(el("div","",has?"この月にはすでに入力があります。下書きで置き換えると現在の内容は消えます。":cur.m+"月のルールを確認してから下書きを作ります。"));
+  w.appendChild(el("div","hint","① 休み曜日 → ② 不在 → ③ 毎月確認のルール → ④ 今月は外すグループ の順に確認してください。"));
+  w.appendChild(el("b","","① 固定の休み曜日（全月共通）"));
+  const ta1=el("textarea");ta1.style.minHeight="64px";
+  ta1.value=Object.keys(master.off||{}).map(k=>k+"="+(master.off[k]||[]).map(x=>WDJ[x]).join("")).join("\n");
+  w.append(ta1,el("div","hint","例：玉=土日　杉=水日　相=火日（確実でない場合も、入ると出るなら「休」欄の⚠で気づけます）"));
+  w.appendChild(el("b","","② "+cur.m+"月の不在・休み"));
+  const ta2=el("textarea");ta2.style.minHeight="56px";ta2.value=docData.absRaw||"";ta2.placeholder="朗 10-12 専務";
+  w.append(ta2,el("div","hint","1行1件：頭文字 開始日-終了日 呼び名"));
+  const chk=[];
+  const mrules=(master.rules||[]).filter(r=>r.active!==false&&inMonth(r,cur.m));
+  const cf=mrules.filter(r=>r.confirm||r.type==="ask");
+  w.appendChild(el("b","","③ 毎月確認するルール（"+cf.length+"件）"));
+  if(!cf.length)w.appendChild(el("div","hint","なし（ルール編集で「毎月確認する」を付けると出ます）"));
+  const askIn={};
+  cf.forEach(r=>{
+    const row=el("div");row.style.cssText="border-top:1px solid var(--soft);padding:6px 0";
+    const l=el("label","cb");const c=el("input");c.type="checkbox";c.checked=!(rv.skip||[]).includes(r.id);chk.push([c,r.id]);
+    l.append(c,document.createTextNode(" "+r.label+"　〔"+(KIND[r.type]||r.type)+(r.spec?" "+r.spec:"")+"〕"));row.appendChild(l);
+    if(r.note)row.appendChild(el("div","hint",r.note));
+    if(r.type==="ask"){const i=el("input");i.type="text";i.style.cssText=css;i.placeholder="今月の日付（例：5 20）";i.value=(rv.ask||{})[r.id]||"";askIn[r.id]=i;row.appendChild(i);}
+    w.appendChild(row);
+  });
+  const gs=groupsOf().filter(g=>mrules.some(r=>(r.group||"(未分類)")===g));
+  w.appendChild(el("b","","④ 今月は入れないグループ（チェック＝外す）"));
+  const gch=[];
+  gs.forEach(g=>{const l=el("label","cb");const c=el("input");c.type="checkbox";c.checked=(rv.skipG||[]).includes(g);gch.push([c,g]);l.append(c,document.createTextNode(" "+g));w.appendChild(l);});
+  w.appendChild(el("div","hint","城南日常は月2回・10日以上間隔、定期月は 日常①→5日以上→定期→5日以上→日常②。日曜・祝日・休みの人の日は避けます。スポットは備考欄へ。"));
+  openDlg(cur.y+"年"+cur.m+"月 ルール確認 → 下書き作成",w,()=>{
+    const off={};ta1.value.split("\n").forEach(l=>{const m=l.trim().match(/^(.+?)[=＝:：]\s*(.*)$/);if(!m)return;off[m[1].trim()]=[...m[2]].map(c=>WDJ.indexOf(c)).filter(x=>x>=0);});
+    if(JSON.stringify(off)!==JSON.stringify(master.off||{})){master.off=off;saveMaster();}
+    docData.absRaw=ta2.value;
+    docData.review={skip:chk.filter(([c])=>!c.checked).map(([,id])=>id),skipG:gch.filter(([c])=>c.checked).map(([,g])=>g),ask:Object.fromEntries(Object.keys(askIn).map(k=>[k,askIn[k].value.trim()]))};
+    const r=makeDraft();docData.days=r.days;
+    if(!(docData.remarks||"").trim()&&r.spots.length)docData.remarks="【スポット・不定案件(随時・日程未定)】"+r.spots.join("、");
+    const keep=(docData.remarks||"").split("\n").filter(l=>!/^\[r\|※.*(【不在】|【協力会社】)\]$/.test(l));
+    const al=parseAbs().map(a=>"[r|※"+(a.label||a.who)+":"+a.from+"日"+(a.to!==a.from?"〜"+a.to+"日":"")+"【不在】]");
+    const sk=[];
+    (master.rules||[]).forEach(rr=>{
+      if(rr.active===false||!rr.skip||!inMonth(rr,cur.m))return;
+      const days=[];for(let d=1;d<=dim();d++)if(inSkip(rr,cur.y,cur.m,d))days.push(d);
+      if(days.length)sk.push("[r|※"+rr.label.replace(/\(.*$/,"")+":"+cur.m+"月"+days[0]+"日〜"+days[days.length-1]+"日は"+(rr.skipNote||"協力会社に依頼")+"【協力会社】]");
+    });
+    docData.remarks=keep.concat(al).concat(sk).filter(l=>l.trim()).join("\n");
+    render();save();$("#status").textContent="下書き作成済み(⚠"+r.conflicts+"件)";
+  },"確認して作成");
+};
+
+/* ============ マスタ(ガント) ============ */
+function colorVar(c){return {r:"--r",b:"--b",g:"--g",o:"--o",p:"--p"}[c]||"--accent";}
+const KIND={weekly:"毎週",nth:"第n週",near:"月◯日ごろ",twice:"月2回",spot:"随時(備考)",dates:"日付固定",ask:"毎月確認(日付入力)"};
+function groupsOf(){const g=[];(master.rules||[]).forEach(r=>{const n=r.group||"(未分類)";if(g.indexOf(n)<0)g.push(n);});return g;}
+function renderMaster(){
+  const q=($("#q").value||"").trim();
+  const box=$("#mtbl");box.textContent="";
+  const tb=document.createElement("table");
+  const hr=tb.insertRow();
+  ["列","現場・表示","頻度","有"].forEach(x=>hr.appendChild(el("th","",x)));
+  for(let m=1;m<=12;m++)hr.appendChild(el("th","gm",String(m)));
+  const colName={L:"左",C:"中",R:"右"};
+  groupsOf().forEach(g=>{
+    const rs=(master.rules||[]).map((r,i)=>[r,i]).filter(([r])=>(r.group||"(未分類)")===g).filter(([r])=>!q||(r.label+(r.note||"")+g).indexOf(q)>=0);
+    if(!rs.length)return;
+    const gr=tb.insertRow();const gc=gr.insertCell();gc.colSpan=16;gc.className="gh";
+    const allOn=rs.every(([r])=>r.active!==false);
+    gc.appendChild(document.createTextNode(g+"（"+rs.length+"）　"));
+    const bt=el("button","chip",allOn?"グループを無効に":"グループを有効に");
+    bt.onclick=ev=>{ev.stopPropagation();if(!canWrite)return;rs.forEach(([r])=>{r.active=!allOn;});saveMaster();renderMaster();};
+    gc.appendChild(bt);
+    rs.forEach(([r,i])=>{
+      const tr=tb.insertRow();tr.className="rw"+(r.active===false?" off":"");
+      tr.insertCell().textContent=colName[r.col]||"";
+      const c1=tr.insertCell();renderMarkup(c1,r.color&&r.color!=="k0"?"["+r.color+"|"+r.label+"]":r.label);
+      tr.insertCell().textContent=(KIND[r.type]||"")+" "+(r.spec||"");
+      tr.insertCell().textContent=r.active===false?"×":"○";
+      const ms=r.months?r.months.split(",").map(Number):[1,2,3,4,5,6,7,8,9,10,11,12];
+      for(let m=1;m<=12;m++){const c=tr.insertCell();c.className="gm"+(ms.indexOf(m)>=0&&r.type!=="spot"?" on":"");c.style.setProperty("--gc","var("+colorVar(r.color)+")");if(r.type==="spot")c.textContent="△";}
+      tr.onclick=()=>openRule(i);
+    });
+  });
+  box.appendChild(tb);
+  if(!(master.rules||[]).length)box.appendChild(el("div","hint","ルールがありません。「＋ルール追加」から登録してください。"));
+}
+function openRule(i){
+  if(!canWrite)return;
+  const isNew=i<0;
+  const r=isNew?{group:"",label:"",col:"C",color:"k0",type:"weekly",spec:"",months:"",active:true,note:""}:JSON.parse(JSON.stringify(master.rules[i]));
+  const w=el("div");const lab=t=>el("div","hint",t);
+  const css="width:100%;box-sizing:border-box;font:inherit;font-size:14px;border:1px solid var(--soft);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink)";
+  const iGroup=el("input");iGroup.type="text";iGroup.value=r.group||"";iGroup.style.cssText=css;iGroup.setAttribute("list","glist");
+  const dl=el("datalist");dl.id="glist";groupsOf().forEach(g=>{const o=el("option");o.value=g;dl.appendChild(o);});
+  const iLabel=el("input");iLabel.type="text";iLabel.value=r.label;iLabel.style.cssText=css;iLabel.placeholder="例：山本(相)　／　馬込【定期】(朗、杉、前)";
+  const mk=(opts,val)=>{const s=el("select");opts.forEach(([k,n])=>{const o=el("option","",n);o.value=k;if(val===k)o.selected=true;s.appendChild(o);});return s;};
+  const sCol=mk([["L","左(午前)"],["C","中央(午後)"],["R","右(夜)"]],r.col);
+  const sCol2=mk([["k0","通常(黒)"],["r","赤"],["b","水色"],["g","緑"],["o","橙"],["p","紫"],["k","太字"]],r.color);
+  const sType=mk([["weekly","毎週(曜日)"],["nth","第n週の曜日"],["near","月◯日ごろ(近い平日に自動調整)"],["twice","月2回・10日以上間隔(城南日常)"],["spot","スポット(日程に入れず備考へ)"],["ask","毎月確認(下書き前に日付を入力)"],["dates","日付固定"]],r.type);
+  const iSpec=el("input");iSpec.type="text";iSpec.value=r.spec||"";iSpec.style.cssText=css;
+  const hint=el("div","hint");
+  const upd=()=>{hint.textContent={weekly:"曜日を並べて入力（例：月木金）",nth:"曜日＋週番号をスペース区切り（例：月1 火3　最終週は L：金L）",near:"目安の日（例：15）。月末は L。土日祝・休みの人の日は避けます",twice:"指定は不要（空欄）。定期清掃と連動させるなら下で選択",spot:"指定不要。備考欄に名前だけ出ます",ask:"指定不要。下書き作成前の確認画面で、その月の日付を入力します（赤字で入ります）",dates:"日付をスペース区切り（例：5 20）"}[sType.value];};
+  sType.onchange=upd;upd();
+  const sLink=el("select");const o0=el("option","","連動なし");o0.value="";sLink.appendChild(o0);
+  (master.rules||[]).forEach(x=>{if(x.type==="near"&&x.id){const o=el("option","",x.label+"（"+(x.group||"")+"）");o.value=x.id;if(r.link===x.id)o.selected=true;sLink.appendChild(o);}});
+  const mon=el("div","mon");const sel=new Set(r.months?r.months.split(",").map(Number):[1,2,3,4,5,6,7,8,9,10,11,12]);
+  const cbs=[];
+  for(let m=1;m<=12;m++){const l=el("label");const c=el("input");c.type="checkbox";c.checked=sel.has(m);cbs.push(c);l.append(c,el("span","",m+"月"));mon.appendChild(l);}
+  const presets=el("div","row");
+  [["毎月",[1,2,3,4,5,6,7,8,9,10,11,12]],["奇数月",[1,3,5,7,9,11]],["偶数月",[2,4,6,8,10,12]],["年4回 1・4・7・10",[1,4,7,10]],["年4回 2・5・8・11",[2,5,8,11]],["年4回 3・6・9・12",[3,6,9,12]],["年2回 4・10",[4,10]],["年2回 6・12",[6,12]],["年2回 1・7",[1,7]],["年1回 12",[12]]].forEach(([n,ms])=>{
+    const b=el("button","chip",n);b.type="button";b.onclick=()=>cbs.forEach((c,k)=>{c.checked=ms.indexOf(k+1)>=0;});presets.appendChild(b);
+  });
+  const act=el("input");act.type="checkbox";act.checked=r.active!==false;
+  const cb=el("label","cb");cb.append(act,document.createTextNode("有効（オフにすると下書きに入りません）"));
+  const skh=el("input");skh.type="checkbox";skh.checked=!!r.skipHol;
+  const cb2=el("label","cb");cb2.append(skh,document.createTextNode("祝日は休み（日曜は曜日指定に含めなければ休み）"));
+  const cfm=el("input");cfm.type="checkbox";cfm.checked=!!r.confirm;
+  const cb3=el("label","cb");cb3.append(cfm,document.createTextNode("毎月確認する（下書き前の確認画面に表示）"));
+  const iNote=el("input");iNote.type="text";iNote.value=r.note||"";iNote.style.cssText=css;
+  const iSkip=el("input");iSkip.type="text";iSkip.value=r.skip||"";iSkip.style.cssText=css;iSkip.placeholder="例：4/29-5/6,2026:9/19-9/23,12/29-1/3";
+  w.append(dl,lab("グループ"),iGroup,lab("表示名（担当は(頭文字)で。例：品川(前)）"),iLabel,lab("列"),sCol,lab("文字色"),sCol2,lab("頻度タイプ"),sType,lab("指定"),iSpec,hint,lab("定期清掃と連動（月2回タイプのみ：定期の前後5日以上あけて配置）"),sLink,lab("実施月（ガントの帯）　下のボタンで一括選択できます"),presets,mon,cb,cb2,cb3,lab("お休み期間（協力会社に依頼する期間など。月/日-月/日をカンマ区切り。年指定は 2026:9/19-9/23）"),iSkip,lab("メモ"),iNote);
+  const extra=el("div");
+  if(!isNew){const del=el("button","","削除");del.style.color="var(--r)";del.onclick=()=>{if(confirm("このルールを削除しますか？")){master.rules.splice(i,1);saveMaster();renderMaster();dlg.close();}};extra.appendChild(del);}
+  openDlg(isNew?"ルールを追加":"ルールを編集",w,()=>{
+    if(!iLabel.value.trim())return false;
+    const ms=cbs.map((c,k)=>c.checked?k+1:0).filter(Boolean);
+    const nr=Object.assign({},r,{group:iGroup.value.trim(),label:iLabel.value.trim(),col:sCol.value,color:sCol2.value,type:sType.value,spec:iSpec.value.trim(),months:ms.length===12||!ms.length?"":ms.join(","),active:act.checked,skipHol:skh.checked,confirm:cfm.checked,skip:iSkip.value.trim(),note:iNote.value.trim()});
+    if(!nr.skip){delete nr.skip;}
+    if(sLink.value)nr.link=sLink.value;else delete nr.link;
+    if(!nr.id)nr.id="r"+Date.now();
+    master.rules=master.rules||[];
+    if(isNew)master.rules.push(nr);else master.rules[i]=nr;
+    saveMaster();renderMaster();
+  },"保存",extra);
+}
+$("#ruleAdd").onclick=()=>openRule(-1);
+$("#q").oninput=renderMaster;
+$("#offBtn").onclick=()=>{
+  if(!canWrite)return;
+  const w=el("div");const ta=el("textarea");ta.style.minHeight="90px";
+  ta.value=Object.keys(master.off||{}).map(k=>k+"="+(master.off[k]||[]).map(x=>WDJ[x]).join("")).join("\n");
+  w.append(ta,el("div","hint","1行に1人。頭文字＝休みの曜日（例：玉=火　杉=水　日曜も休みなら 玉=火日）。下書き作成時に右端の「休」欄へ自動で入ります。"));
+  openDlg("休み設定（固定の休み曜日）",w,()=>{
+    const off={};ta.value.split("\n").forEach(l=>{const m=l.trim().match(/^(.+?)[=＝:：]\s*(.*)$/);if(!m)return;off[m[1].trim()]=[...m[2]].map(c=>WDJ.indexOf(c)).filter(x=>x>=0);});
+    master.off=off;saveMaster();
+  });
+};
+
+/* ============ コスモ物件 ============ */
+function cosmoAreas(){const a=[];(master.cosmo||[]).forEach(x=>{if(a.indexOf(x.area)<0)a.push(x.area);});return a;}
+function renderCosmo(){
+  const list=master.cosmo||[];const sel=$("#carea");const cv=sel.value;
+  sel.textContent="";const o0=el("option","","全エリア");o0.value="";sel.appendChild(o0);
+  cosmoAreas().forEach(a=>{const o=el("option","",a+"("+list.filter(x=>x.area===a&&x.active!==false).length+")");o.value=a;sel.appendChild(o);});
+  sel.value=cv;
+  const q=$("#cq").value.trim();
+  const rows=list.map((x,i)=>[x,i]).filter(([x])=>(!sel.value||x.area===sel.value)&&(!q||(x.name+x.addr+(x.note||"")).indexOf(q)>=0));
+  const act=list.filter(x=>x.active!==false);
+  $("#csum").textContent="有効 "+act.length+"件／月の訪問のべ "+act.reduce((a,x)=>a+(+x.visits||0),0)+"回　（表示 "+rows.length+"件）";
+  const t=el("table","gt");
+  const h=t.insertRow();["エリア","物件名","住所","戸","階","月回数","報酬","開始","メモ"].forEach(x=>{h.appendChild(el("th","",x));});
+  rows.forEach(([x,i])=>{const tr=t.insertRow();if(x.active===false)tr.style.opacity=".45";
+    [x.area,x.name,x.addr,x.units,x.floors,x.visits,x.fee!=null?Number(x.fee).toLocaleString():"",x.start||"",x.note||""].forEach(v=>{const c=tr.insertCell();c.textContent=v==null?"":v;});
+    tr.onclick=()=>openCosmo(i);});
+  const b=$("#ctbl");b.textContent="";b.appendChild(t);
+}
+function openCosmo(i){
+  if(!canWrite)return;
+  const isNew=i<0;const x=isNew?{id:"c"+Date.now(),name:"",addr:"",pref:"",units:"",floors:"",visits:2,note:"",area:"未分類",active:true}:Object.assign({},master.cosmo[i]);
+  const css="width:100%;box-sizing:border-box;font:inherit;font-size:14px;border:1px solid var(--soft);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink)";
+  const w=el("div");const f={};
+  [["name","物件名"],["addr","住所"],["area","エリア(自由入力可)"],["visits","月の訪問回数"],["fee","月の報酬総額(円・税込)"],["start","清掃開始月(例 2026-10。空欄=開始済み)"],["note","メモ(清掃開始月・停止など)"]].forEach(([k,n])=>{
+    const inp=el("input");inp.type=(k==="visits"||k==="fee")?"number":"text";inp.value=x[k]==null?"":x[k];inp.style.cssText=css;if(k==="area")inp.setAttribute("list","calist");f[k]=inp;w.append(el("div","hint",n),inp);});
+  const dl=el("datalist");dl.id="calist";cosmoAreas().forEach(a=>{const o=el("option");o.value=a;dl.appendChild(o);});w.appendChild(dl);
+  const act=el("input");act.type="checkbox";act.checked=x.active!==false;const cb=el("label","cb");cb.append(act,document.createTextNode("有効（外すと停止扱い）"));w.appendChild(cb);
+  const extra=el("div");
+  if(!isNew){const del=el("button","","削除");del.style.color="var(--r)";del.onclick=()=>{if(confirm("この物件を削除しますか？")){master.cosmo.splice(i,1);saveMaster();renderCosmo();dlg.close();}};extra.appendChild(del);}
+  openDlg(isNew?"物件を追加":"物件を編集",w,()=>{
+    if(!f.name.value.trim())return false;
+    Object.assign(x,{name:f.name.value.trim(),addr:f.addr.value.trim(),area:f.area.value.trim()||"未分類",visits:+f.visits.value||0,fee:+f.fee.value||0,start:f.start.value.trim(),note:f.note.value.trim(),active:act.checked});
+    master.cosmo=master.cosmo||[];if(isNew)master.cosmo.push(x);else master.cosmo[i]=x;saveMaster();renderCosmo();
+  },"保存",extra);
+}
+$("#cmon").value=cur.y+"-"+String(cur.m).padStart(2,"0");
+function cosmoMonthList(y,m){const ym=y+"-"+String(m).padStart(2,"0");return (master.cosmo||[]).filter(x=>x.active!==false&&(!x.start||x.start.slice(0,7)<=ym));}
+$("#cXlsx").onclick=async()=>{
+  const v=$("#cmon").value;if(!v)return;const [y,m]=v.split("-").map(Number);
+  const btn=$("#cXlsx");const old=btn.textContent;btn.textContent="作成中…";btn.disabled=true;
+  try{
+    const dl=await claude.use("downloads");if(!dl){alert("この画面ではダウンロードできません");return;}
+    const X=await loadExcelJS();const list=cosmoMonthList(y,m);
+    const wb=new X.Workbook();const ws=wb.addWorksheet(m+"月分",{pageSetup:{paperSize:9,orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0}});
+    ws.columns=[{width:5},{width:26},{width:44},{width:7},{width:7},{width:9},{width:13},{width:34}];
+    const FN="游ゴシック";const bd={top:{style:"thin"},bottom:{style:"thin"},left:{style:"thin"},right:{style:"thin"}};
+    ws.addRow(["別紙１","","コスモバンク様 "+y+"年"+m+"月 日常清掃物件一覧　　委託先：日都産業株式会社 様"]);ws.getRow(1).font={name:FN,bold:true,size:12};
+    ws.addRow([]);ws.addRow(["依頼業務内容"]).font={name:FN,bold:true};
+    const h1=ws.addRow(["作業名","場所","業務内容"]);h1.font={name:FN,bold:true};h1.eachCell(c=>{c.border=bd;c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFE7E6E6"}};});
+    (master.cosmoHdr||[]).forEach(r=>{const row=ws.addRow([r[0],r[1],r[2]]);const n=row.number;ws.mergeCells("C"+n+":H"+n);row.eachCell(c=>{c.border=bd;c.alignment={wrapText:true,vertical:"middle"};c.font={name:FN,size:9};});row.height=30;});
+    ws.addRow([]);ws.addRow(["依頼対象建物報酬算定書"]).font={name:FN,bold:true};
+    const th=ws.addRow(["№","対象物件名","住所","戸数","総階数","月当たり訪問回数","清掃業務報酬総額","備考"]);th.font={name:FN,bold:true,size:10};
+    th.eachCell(c=>{c.border=bd;c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFE7E6E6"}};c.alignment={wrapText:true,horizontal:"center",vertical:"middle"};});th.height=30;
+    let tot=0;
+    list.forEach((x,i)=>{const row=ws.addRow([i+1,x.name,x.addr,x.units,x.floors,x.visits,Number(x.fee)||0,x.note||""]);tot+=Number(x.fee)||0;
+      row.eachCell(c=>{c.border=bd;c.font={name:FN,size:9};c.alignment={vertical:"middle",wrapText:true};});row.getCell(7).numFmt="#,##0";[1,4,5,6].forEach(k=>row.getCell(k).alignment={horizontal:"center",vertical:"middle"});});
+    const sub=ws.addRow(["","","小計","","","",tot,""]);sub.font={name:FN,bold:true};sub.getCell(7).numFmt="#,##0";sub.eachCell(c=>c.border=bd);
+    ws.addRow([]);
+    ws.addRow(["・","甲の許可を得て購入した業務遂行上必要となる資材費用は領収書（レシート可）と内訳明細提出にて清算するものとする。"]).font={name:FN,size:9};
+    ws.addRow(["・","交通費算定基準地とは交通費計算の基準となる地点。原則、担当物件分布の配置とするが、甲・乙双方の合意のもと定めるものとする。"]).font={name:FN,size:9};
+    const gt=ws.addRow(["","","報酬額合計","","","",tot,"円"]);gt.font={name:FN,bold:true};gt.getCell(7).numFmt="#,##0";
+    const buf=await wb.xlsx.writeBuffer();
+    await dl.save({filename:"コスモバンク様"+m+"月日常清掃物件一覧.xlsx",data:buf});
+  }catch(e){alert("Excelを作成できませんでした。もう一度お試しください。");}
+  finally{btn.textContent=old;btn.disabled=false;}
+};
+
+/* ---- 巡回予定表・請求書 ---- */
+const WDC="日月火水木金土";
+function nthDate(y,m,sp){if(!sp)return 0;const wd=WDC.indexOf(sp[0]);const n=sp.slice(1)==="L"?-1:+sp.slice(1);const N=new Date(y,m,0).getDate();const ds=[];for(let d=1;d<=N;d++)if(new Date(y,m-1,d).getDay()===wd)ds.push(d);return n===-1?ds[ds.length-1]:(ds[n-1]||0);}
+function ymKey(){const v=$("#cmon").value||(cur.y+"-"+String(cur.m).padStart(2,"0"));const [y,m]=v.split("-").map(Number);return {y,m,ym:v};}
+function parseDay(t,y,m){t=String(t||"").trim();if(!t)return 0;const a=t.match(/^(\d{1,2})\/(\d{1,2})$/);if(a)return +a[2];const b=t.match(/^\d{1,2}$/);return b?+t:0;}
+function routeSites(y,m){return cosmoMonthList(y,m);}
+$("#cRoute").onclick=()=>{
+  if(!canWrite)return;const {y,m,ym}=ymKey();
+  const plan=(master.cosmoPlan||{})[ym]||{};const act=new Set(routeSites(y,m).map(x=>x.id));
+  const css="width:6.5em;box-sizing:border-box;font:inherit;font-size:14px;border:1px solid var(--soft);border-radius:8px;padding:6px;background:var(--bg);color:var(--ink)";
+  const w=el("div");w.appendChild(el("div","hint",y+"年"+m+"月の巡回日です。普段の「型」(曜日×第n週)から自動で入れています。違う日は日付(例 12 または 12/3)に直してください。空欄＝なし(月1回の物件の2回目はX表示)。"));
+  const inputs={};
+  (master.cosmoSheets||[]).forEach(sh=>{
+    const bs=(master.cosmoBatches||[]).filter(b=>b.sheet===sh&&b.sites.some(i=>act.has(i)));if(!bs.length)return;
+    w.appendChild(el("b","",sh));
+    bs.forEach(b=>{
+      const row=el("div");row.style.cssText="display:flex;gap:6px;align-items:center;border-top:1px solid var(--soft);padding:4px 0;flex-wrap:wrap";
+      row.appendChild(el("span","",b.label+"　"+b.sites.filter(i=>act.has(i)).length+"件"));row.lastChild.style.cssText="flex:1 1 200px;font-size:13px";
+      const pv=plan[b.id]||{};const i1=el("input");const i2=el("input");i1.style.cssText=i2.style.cssText=css;
+      if(b.custom){i1.style.width="14em";i1.value=pv.t!=null?pv.t:(b.text||"");i1.placeholder="例：週３回（月、木、土）";row.appendChild(i1);inputs[b.id]=[i1,null];}
+      else{const d1=nthDate(y,m,b.s1),d2=b.once?0:nthDate(y,m,b.s2);i1.value=pv.a!=null?pv.a:(d1||"");i1.placeholder="1回目";row.appendChild(i1);
+        if(b.once){row.appendChild(el("span","hint","月1回"));inputs[b.id]=[i1,null];}else{i2.value=pv.b!=null?pv.b:(d2||"");i2.placeholder="2回目";row.appendChild(i2);inputs[b.id]=[i1,i2];}}
+      w.appendChild(row);});
+  });
+  openDlg(y+"年"+m+"月 巡回日の確認",w,async()=>{
+    const np={};Object.keys(inputs).forEach(k=>{const [a,b]=inputs[k];const b0=(master.cosmoBatches||[]).find(x=>x.id===k);
+      np[k]=b0&&b0.custom?{t:a.value.trim()}:{a:a.value.trim(),b:b?b.value.trim():""};});
+    master.cosmoPlan=master.cosmoPlan||{};master.cosmoPlan[ym]=np;saveMaster();
+    await exportRoute(y,m,np);
+  },"保存してExcel作成");
+};
+async function exportRoute(y,m,np){
+  try{
+    const dl=await claude.use("downloads");if(!dl){alert("この画面ではダウンロードできません");return;}
+    const X=await loadExcelJS();const FN="游ゴシック";const bd={top:{style:"thin"},bottom:{style:"thin"},left:{style:"thin"},right:{style:"thin"}};
+    const wb=new X.Workbook();const sites=routeSites(y,m);const byB={};(master.cosmoBatches||[]).forEach(b=>byB[b.id]=b);
+    (master.cosmoSheets||[]).forEach(sh=>{
+      const list=sites.filter(s=>s.sheet===sh).sort((a,b)=>{const ia=(master.cosmoBatches||[]).findIndex(x=>x.id===a.batch),ib=(master.cosmoBatches||[]).findIndex(x=>x.id===b.batch);return ia-ib||(a.ord||0)-(b.ord||0);});
+      if(!list.length)return;
+      const ws=wb.addWorksheet(sh.slice(0,31),{pageSetup:{paperSize:9,orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:1}});
+      ws.columns=[{width:4},{width:30},{width:13},{width:13},{width:18},{width:3},{width:4},{width:30},{width:44},{width:14}];
+      ws.getCell("B1").value="R"+(y-2018)+"年"+m+"月度　日常清掃巡回予定表";ws.getCell("B1").font={name:FN,bold:true,size:14};
+      ws.getCell("H1").value="住所一覧";ws.getCell("H1").font={name:FN,bold:true,size:14};
+      ws.getCell("E2").value="日都産業　株式会社";ws.getCell("J2").value="日都産業　株式会社";[ "E2","J2"].forEach(c=>ws.getCell(c).font={name:FN,size:10});
+      const hd=(r,cols)=>cols.forEach(([c,t])=>{const cell=ws.getCell(r+c);cell.value=t;cell.font={name:FN,bold:true,size:10};cell.border=bd;cell.alignment={horizontal:"center",vertical:"middle"};cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFE7E6E6"}};});
+      hd(4,[["A","No"],["B","建物名"],["C","１回目"],["D","２回目"],["E","備考"],["G","No"],["H","建物名"],["I","住所"],["J","備考"]]);
+      const dt=(d)=>new Date(Date.UTC(y,m-1,d));
+      list.forEach((s,i)=>{const r=5+i;const b=byB[s.batch]||{};const pv=(np||{})[s.batch]||{};
+        const nm=s.sname||s.name;
+        ws.getCell("A"+r).value=i+1;ws.getCell("B"+r).value=nm;ws.getCell("G"+r).value=i+1;ws.getCell("H"+r).value=nm;ws.getCell("I"+r).value=s.saddr||s.addr||"";
+        if(b.custom){ws.getCell("C"+r).value=pv.t!=null?pv.t:b.text;ws.mergeCells("C"+r+":D"+r);}
+        else{const d1=parseDay(pv.a!=null?pv.a:nthDate(y,m,b.s1),y,m);const d2=b.once?-1:parseDay(pv.b!=null?pv.b:nthDate(y,m,b.s2),y,m);
+          if(d1){ws.getCell("C"+r).value=dt(d1);ws.getCell("C"+r).numFmt='m"/"d';}
+          if(d2===-1||(!d2&&b.once))ws.getCell("D"+r).value="X";else if(d2){ws.getCell("D"+r).value=dt(d2);ws.getCell("D"+r).numFmt='m"/"d';}}
+        ws.getCell("E"+r).value=(s.snote||"")+((b.once&&!/月1回|月１回/.test(s.snote||""))?(s.snote?" ":"")+"月1回":"");
+        ["A","B","C","D","E","G","H","I","J"].forEach(c=>{const cell=ws.getCell(c+r);cell.border=bd;cell.font={name:FN,size:10};cell.alignment={vertical:"middle",horizontal:(c==="A"||c==="G"||c==="C"||c==="D")?"center":"left",wrapText:true};});});
+    });
+    const buf=await wb.xlsx.writeBuffer();
+    await dl.save({filename:y+"年"+m+"月_日常清掃巡回予定表.xlsx",data:buf});
+  }catch(e){alert("Excelを作成できませんでした。もう一度お試しください。");}
+}
+$("#cInv").onclick=()=>{
+  if(!canWrite)return;const {y,m,ym}=ymKey();
+  const list=routeSites(y,m);const fee=list.reduce((a,x)=>a+(Number(x.fee)||0),0);const base=Math.round(fee/1.1);
+  const inv=(master.cosmoInv||{})[ym]||{};
+  const css="width:100%;box-sizing:border-box;font:inherit;font-size:14px;border:1px solid var(--soft);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink)";
+  const w=el("div");
+  w.appendChild(el("div","",y+"年"+m+"月分　日常清掃 "+list.length+"棟　税抜 ¥"+base.toLocaleString()+"（物件タブの税込報酬合計 ¥"+fee.toLocaleString()+" ÷1.1）"));
+  w.appendChild(el("div","hint","請求日"));const dI=el("input");dI.type="date";dI.style.cssText=css;dI.value=inv.date||(y+"-"+String(m).padStart(2,"0")+"-"+String(new Date(y,m,0).getDate()).padStart(2,"0"));w.appendChild(dI);
+  w.appendChild(el("div","hint","雑費(領収書)：1行1枚。「店名 金額」で課税、末尾に「非」を付けると非課税（例：セブン 512 ／ 市指定ごみ袋 840 非）"));
+  const ta=el("textarea");ta.style.minHeight="130px";ta.value=inv.exp||"";w.appendChild(ta);
+  const pv=el("div","hint");w.appendChild(pv);
+  const calc=()=>{let t=0,n=0;ta.value.split("\n").forEach(l=>{const mm=l.trim().match(/(\d[\d,]*)\s*(非)?\s*$/);if(!mm)return;const v=+mm[1].replace(/,/g,"");mm[2]?n+=v:t+=v;});
+    const tax=Math.floor((base+t)/10);return {t,n,tax,sub:base+t+n,total:base+t+n+tax};};
+  const show=()=>{const c=calc();pv.textContent="雑費 課税 ¥"+c.t.toLocaleString()+"／非課税 ¥"+c.n.toLocaleString()+"　小計 ¥"+c.sub.toLocaleString()+"　消費税 ¥"+c.tax.toLocaleString()+"　合計 ¥"+c.total.toLocaleString();};
+  ta.oninput=show;show();
+  openDlg(y+"年"+m+"月分 請求書",w,async()=>{
+    master.cosmoInv=master.cosmoInv||{};master.cosmoInv[ym]={date:dI.value,exp:ta.value};saveMaster();
+    const c=calc();
+    try{
+      const dl=await claude.use("downloads");if(!dl){alert("この画面ではダウンロードできません");return;}
+      const X=await loadExcelJS();const FN="游ゴシック";const bd={top:{style:"thin"},bottom:{style:"thin"},left:{style:"thin"},right:{style:"thin"}};
+      const wb=new X.Workbook();const ws=wb.addWorksheet("請求書",{pageSetup:{paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:1}});
+      ws.columns=[{width:6},{width:34},{width:8},{width:10},{width:14},{width:16}];
+      const dd=dI.value.split("-").map(Number);
+      const put=(a,v,o)=>{const c0=ws.getCell(a);c0.value=v;c0.font=Object.assign({name:FN,size:10},o&&o.f);if(o&&o.fmt)c0.numFmt=o.fmt;if(o&&o.al)c0.alignment=o.al;return c0;};
+      ws.mergeCells("A1:F1");put("A1","請　求　書",{f:{bold:true,size:20},al:{horizontal:"center"}});
+      put("A3","〒220-8109\n神奈川県横浜市西区みなとみらい2-2-1\n横浜ランドマークタワー 9階",{al:{wrapText:true,vertical:"top"}});ws.mergeCells("A3:C5");
+      put("E3",dd[0]+"年"+dd[1]+"月"+dd[2]+"日");ws.mergeCells("E3:F3");
+      put("A7","コスモバンク株式会社　御中",{f:{bold:true,size:13}});ws.mergeCells("A7:C7");
+      put("D5","〒141-0031\n東京都品川区西五反田5-5-7 ケーエムビル5階\n日都産業株式会社\n電話 03-6420-0061　FAX 03-6420-0064\n登録番号 T6011101015962",{al:{wrapText:true,vertical:"top"}});ws.mergeCells("D5:F9");ws.getRow(5).height=18;
+      put("A10","下記の通り御請求申しあげます。");ws.mergeCells("A10:C10");
+      put("A12","合計金額：",{f:{bold:true,size:13}});put("B12",c.total,{f:{bold:true,size:14},fmt:'"¥"#,##0"-"'});
+      put("A13","（内消費税額）");put("B13",c.tax,{fmt:'"¥"#,##0"-"'});
+      put("A14","恐れ入りますが振り込み手数料はお客様の負担でお願いいたします。",{f:{size:9}});
+      put("A16","作業内容：日常清掃");put("A17","作業場所：マンション各所");put("A18","支払条件：従来通り");
+      ["No","品名","単位","数量","単価","金額"].forEach((t,i)=>{const cc=ws.getCell(String.fromCharCode(65+i)+"20");cc.value=t;cc.font={name:FN,bold:true};cc.border=bd;cc.alignment={horizontal:"center"};cc.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFE7E6E6"}};});
+      const rows=[["1","日常清掃","棟",list.length,null,base],["2","雑費（課税）","式",1,null,c.t],["3","雑費（非課税）","式",1,null,c.n]];
+      for(let i=0;i<14;i++){const r=21+i;const v=rows[i]||[String(i+1),"","","","",""];v.forEach((x,k)=>{const cc=ws.getCell(String.fromCharCode(65+k)+r);cc.value=x===null?"":x;cc.border=bd;cc.font={name:FN,size:10};if(k===5)cc.numFmt="#,##0";if(k<1||k===2||k===3)cc.alignment={horizontal:"center"};});}
+      put("E36","小計：",{al:{horizontal:"right"}});put("F36",c.sub,{fmt:"#,##0"});put("E37","（税率10％）消費税：",{al:{horizontal:"right"}});put("F37",c.tax,{fmt:"#,##0"});put("E38","合計：",{f:{bold:true},al:{horizontal:"right"}});put("F38",c.total,{f:{bold:true},fmt:"#,##0"});
+      put("A40","取引銀行",{f:{bold:true}});
+      put("A41","きらぼし銀行新宿本店営業部 普通預金 0043747　／　みずほ銀行四谷支店 普通預金 1335558\n城南信用金庫営業部本店 普通預金 0780907　／　三井住友銀行新宿通支店 普通預金 4200173",{al:{wrapText:true,vertical:"top"},f:{size:9}});ws.mergeCells("A41:F43");
+      const buf=await wb.xlsx.writeBuffer();await dl.save({filename:y+"年"+m+"月_コスモバンク請求書.xlsx",data:buf});
+    }catch(e){alert("Excelを作成できませんでした。もう一度お試しください。");}
+  },"請求書Excel作成");
+};
+
+$("#cq").oninput=renderCosmo;$("#carea").onchange=renderCosmo;$("#cAdd").onclick=()=>openCosmo(-1);
+
+/* ---------- タブ ---------- */
+function showTab(t){
+  $("#tabS").classList.toggle("on",t==="s");$("#tabM").classList.toggle("on",t==="m");$("#tabC").classList.toggle("on",t==="c");
+  $("#cosmoView").style.display=t==="c"?"":"none";if(t==="c")renderCosmo();
+  $("#schedView").style.display=t==="s"?"":"none";$("#sbar").style.display=t==="s"?"":"none";
+  $("#masterView").style.display=t==="m"?"":"none";
+  if(t==="m")renderMaster();
+}
+$("#tabS").onclick=()=>showTab("s");$("#tabM").onclick=()=>showTab("m");$("#tabC").onclick=()=>showTab("c");
+
+/* ---------- 月切替・購読 ---------- */
+function subscribe(){
+  if(unsub){unsub();unsub=null;}
+  docData=blank();render();
+  if(!db){$("#status").textContent="この端末のみ(共有なし)";return;}
+  const myKey=key();
+  unsub=db.doc("months/"+myKey).onSnapshot(s=>{
+    if(myKey!==key())return;
+    docData=s.exists?Object.assign(blank(),JSON.parse(JSON.stringify(s.data()))):blank();
+    render();$("#status").textContent=s.exists?"共有データ":"未作成の月:「下書き作成」または直接入力";
+  },e=>{$("#status").textContent="読み込みエラー";});
+}
+function subscribeMaster(){
+  if(!db)return;
+  unsubM=db.doc("master/rules").onSnapshot(s=>{
+    if(s.exists){master=Object.assign({rules:[],off:{}},JSON.parse(JSON.stringify(s.data())));}
+    if($("#masterView").style.display!=="none")renderMaster();
+  },e=>{});
+}
+function move(n){cur.m+=n;if(cur.m>12){cur.m=1;cur.y++;}if(cur.m<1){cur.m=12;cur.y--;}subscribe();}
+$("#prev").onclick=()=>move(-1);$("#next").onclick=()=>move(1);
+
+/* ---------- CSV / 印刷 ---------- */
+$("#csvBtn").onclick=async()=>{
+  const strip=t=>(t||"").replace(/\[[rbgopk]\|([^\]]*)\]/g,"$1").replace(/\n/g," ／ ");
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const rows=[["日","曜日","午前","午後","夜","休み"]];
+  for(let d=1;d<=dim();d++){const x=getDay(d);rows.push([d,WD[new Date(cur.y,cur.m-1,d).getDay()],strip(x.L),strip(x.C),strip(x.R),strip(x.E)]);}
+  rows.push([],["備考",strip(docData.remarks)]);
+  const data="\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n");
+  try{const dl=await claude.use("downloads");if(!dl){alert("この画面ではダウンロードできません");return;}
+    await dl.save({filename:key()+"_清掃予定表.csv",data:new Blob([data],{type:"text/csv"})});}catch(e){}
+};
+function buildWorkbook(ExcelJS,ctx){
+  const {y,m,N,days,hol,remarks,master}=ctx;
+  const WD=["日","月","火","水","木","金","土"];
+  const C={r:"FFFF0000",b:"FF00B0F0",g:"FF548235",o:"FFED7D31",p:"FFCC00CC",k:"FF000000"};
+  const FN="Yu Gothic";
+  const wb=new ExcelJS.Workbook();
+  const ws=wb.addWorksheet(y+"年"+m+"月",{views:[{state:"frozen",ySplit:2,showGridLines:false}]});
+  const WCH=[4,5,44,44,44,6];
+  ws.columns=WCH.map(w=>({width:w}));
+  const colPx=w=>w*7+5;
+  const thin={style:"thin",color:{argb:"FF000000"}};const box={top:thin,left:thin,bottom:thin,right:thin};
+  const FS=10;
+  ws.mergeCells("A1:F1");
+  const t=ws.getCell("A1");t.value=y+"年"+m+"月清掃予定表(社内)";
+  t.font={name:FN,size:18,bold:true,underline:true};t.alignment={horizontal:"center",vertical:"middle"};ws.getRow(1).height=34;
+  ["日","曜日","午前","午後","夜(16時以降)","休"].forEach((h,i)=>{
+    const x=ws.getCell(2,i+1);x.value=h;x.border=box;x.font={name:FN,size:10,bold:true};
+    x.alignment={horizontal:"center",vertical:"middle"};
+    x.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFEDEDED"}};
+  });
+  ws.getRow(2).height=22;
+  const rich=(text,size)=>{
+    const parts=[];const re=/\[([rbgopk])\|([^\]]*)\]/g;let last=0,mm;
+    const add=(s,c)=>{if(!s)return;parts.push({text:s,font:{name:FN,size:size,bold:c==="r"||c==="k",color:{argb:C[c||"k"]}}});};
+    while((mm=re.exec(text))){add(text.slice(last,mm.index),"");add(mm[2],mm[1]);last=mm.index+mm[0].length;}
+    add(text.slice(last),"");
+    return parts.length?{richText:parts}:"";
+  };
+  // 行の高さ: セル内の折り返しを見積もり、A4縦の比率に合わせて全体を均等に伸ばす
+  const plain=s=>(s||"").replace(/\[[rbgopk]\|([^\]]*)\]/g,"$1");
+  const estLines=(text,w)=>{
+    let n=0;
+    plain(text).split("\n").forEach(line=>{let px=0;for(const ch of line)px+=ch.charCodeAt(0)>255?FS*1.35:FS*0.7;n+=Math.max(1,Math.ceil(px/(colPx(w)-10)));});
+    return n;
+  };
+  const remLines=(remarks||"").split("\n").filter(s=>s.trim());
+  const Wpt=WCH.reduce((a,w)=>a+colPx(w),0)*0.75;
+  const Htarget=Wpt*1.40;
+  const fixed=34+22+remLines.length*22;
+  const base=Math.max(26,(Htarget-fixed)/N);
+  let r=3;
+  for(let d=1;d<=N;d++){
+    const wd=new Date(y,m-1,d).getDay();
+    const col=(wd===0||hol.has(d))?"FFFF0000":(wd===6?"FF00B0F0":"FF000000");
+    const x=days[d]||{};
+    const a=ws.getCell(r,1);a.value=d;a.font={name:FN,size:12,color:{argb:col}};
+    const b=ws.getCell(r,2);b.value=WD[wd];b.font={name:FN,size:12,color:{argb:col}};
+    [[3,x.L],[4,x.C],[5,x.R]].forEach(([c,tx])=>{const cell=ws.getCell(r,c);if(tx)cell.value=rich(tx,FS);});
+    const e=ws.getCell(r,6);e.value=x.E||"";e.font={name:FN,size:11,bold:true,color:{argb:"FFFF0000"}};
+    for(let c=1;c<=6;c++){
+      const cell=ws.getCell(r,c);cell.border=box;
+      cell.alignment=(c<=2||c===6)?{horizontal:"center",vertical:"middle",wrapText:true}:{horizontal:"left",vertical:"middle",wrapText:true,indent:0};
+    }
+    const lines=Math.max(estLines(x.L,44),estLines(x.C,44),estLines(x.R,44),(x.E||"").split("\n").length);
+    ws.getRow(r).height=Math.max(lines*14+6,base);
+    r++;
+  }
+  remLines.forEach(line=>{
+    ws.mergeCells(r,1,r,6);const c=ws.getCell(r,1);c.value=rich(line,11);c.alignment={vertical:"middle",wrapText:true};ws.getRow(r).height=22;r++;
+  });
+  ws.pageSetup={paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:1,horizontalCentered:true,verticalCentered:true,margins:{left:0.3,right:0.3,top:0.3,bottom:0.3,header:0.1,footer:0.1}};
+  ws.pageSetup.printArea="A1:F"+(r-1);
+  // ---- マスタ(ガント) ----
+  const gs=wb.addWorksheet("マスタ(ガント)",{views:[{state:"frozen",ySplit:1,showGridLines:false}]});
+  gs.columns=[{width:6},{width:36},{width:18},{width:5},...Array(12).fill({width:3.6}),{width:40}];
+  const hd=["列","現場・表示","頻度","有",...[1,2,3,4,5,6,7,8,9,10,11,12].map(String),"メモ"];
+  hd.forEach((h,i)=>{const c=gs.getCell(1,i+1);c.value=h;c.font={name:FN,size:9,bold:true,color:{argb:"FFFFFFFF"}};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF404040"}};c.alignment={horizontal:"center"};c.border=box;});
+  const KIND={weekly:"毎週",nth:"第n週",near:"月◯日ごろ",twice:"月2回",spot:"随時(備考)",dates:"日付固定"};
+  const colName={L:"左",C:"中",R:"右"};
+  const FILL={r:"FFFF9999",b:"FF9DD7F0",g:"FFB5D19B",o:"FFF4B183",p:"FFE0A0E0",k:"FF9DB2E0",k0:"FF9DB2E0"};
+  const groups=[];(master.rules||[]).forEach(x=>{const g=x.group||"(未分類)";if(groups.indexOf(g)<0)groups.push(g);});
+  let gr=2;
+  groups.forEach(g=>{
+    const rs=master.rules.filter(x=>(x.group||"(未分類)")===g);
+    gs.mergeCells(gr,1,gr,17);const h=gs.getCell(gr,1);h.value=g+"（"+rs.length+"）";h.font={name:FN,size:10,bold:true,color:{argb:"FFFFFFFF"}};h.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF1F3864"}};gr++;
+    rs.forEach(x=>{
+      const vals=[colName[x.col]||"",x.label,(KIND[x.type]||"")+" "+(x.spec||""),x.active===false?"×":"○"];
+      vals.forEach((v,i)=>{const c=gs.getCell(gr,i+1);c.value=v;c.font={name:FN,size:9,color:{argb:x.active===false?"FF999999":"FF000000"}};c.border=box;});
+      const ms=x.months?x.months.split(",").map(Number):[1,2,3,4,5,6,7,8,9,10,11,12];
+      for(let k=1;k<=12;k++){const c=gs.getCell(gr,4+k);c.border=box;
+        if(x.type==="spot"){c.value="△";c.font={name:FN,size:8,color:{argb:"FF7F6000"}};c.alignment={horizontal:"center"};}
+        else if(ms.indexOf(k)>=0&&x.active!==false){c.fill={type:"pattern",pattern:"solid",fgColor:{argb:FILL[x.color]||FILL.k}};}}
+      const n=gs.getCell(gr,17);n.value=x.note||"";n.font={name:FN,size:8,color:{argb:"FF666666"}};
+      gr++;
+    });
+  });
+  gs.pageSetup={paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.3,right:0.3,top:0.3,bottom:0.3,header:0.1,footer:0.1}};
+  gs.pageSetup.printTitlesRow="1:1";
+  return wb;
+}
+
+function loadExcelJS(){
+  return new Promise((res,rej)=>{
+    if(window.ExcelJS)return res(window.ExcelJS);
+    const sc=document.createElement("script");
+    sc.src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";
+    sc.onload=()=>res(window.ExcelJS);sc.onerror=()=>rej(new Error("load"));
+    document.head.appendChild(sc);
+  });
+}
+$("#xlsxBtn").onclick=async()=>{
+  const btn=$("#xlsxBtn");const old=btn.textContent;btn.textContent="作成中…";btn.disabled=true;
+  try{
+    const dl=await claude.use("downloads");
+    if(!dl){alert("この画面ではダウンロードできません");return;}
+    const X=await loadExcelJS();
+    const wb=buildWorkbook(X,{y:cur.y,m:cur.m,N:dim(),days:docData.days||{},hol:holSet(),remarks:docData.remarks||"",master});
+    const buf=await wb.xlsx.writeBuffer();
+    await dl.save({filename:key()+"_清掃予定表.xlsx",data:buf});
+  }catch(e){alert("Excelを作成できませんでした。通信状況を確認してもう一度お試しください。");}
+  finally{btn.textContent=old;btn.disabled=false;}
+};
+$("#printBtn").onclick=()=>{try{window.print();}catch(e){alert("ブラウザのメニューから印刷してください(A4縦・1ページ)");}};
+
+(async()=>{
+  try{db=await claude.use("db");}catch(e){db=null;}
+  subscribe();subscribeMaster();
+})();
+
+</script>
+</body>
+</html>
